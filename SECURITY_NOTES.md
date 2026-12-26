@@ -8,3 +8,4 @@
   - Follow-up `GET /recipes` shows ID `1` removed from the list. 
 
   - The API returns correct data and HTTP status codes for anonymous requests, but it does not verify the requester’s identity at all. Functionality works, but access is not controlled.
+  
