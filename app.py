@@ -109,6 +109,36 @@ def register_user():
         201,
     )
 
+@app.post("/login")
+def login():
+    data = request.get_json(silent=True) or {}
+
+    username = data.get("username")
+    password = data.get("password")
+
+    if not username or not password:
+        return jsonify({"error": "username and password are required"}), 400
+
+    db = get_db()
+    row = db.execute(
+        "SELECT id, username, email, password_hash FROM users WHERE username = ?",
+        (username,),
+    ).fetchone()
+
+    # Generic failure: same response for unknown user or wrong password
+    if row is None or not verify_password(row["password_hash"], password):
+        return jsonify({"error": "invalid credentials"}), 401
+
+    # Success: return authenticated identity, but no password fields
+    return jsonify(
+        {
+            "id": row["id"],
+            "username": row["username"],
+            "email": row["email"],
+        }
+    ), 200
+
+
 @app.patch("/recipes/<int:recipe_id>")
 def update_recipe(recipe_id):
     data = request.get_json(silent=True)
