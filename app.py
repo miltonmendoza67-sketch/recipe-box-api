@@ -69,31 +69,45 @@ def get_recipe(recipe_id):
     return jsonify(recipe_to_dict(row))
 
 
-@app.post("/recipes")
-def create_recipe():
+@app.post("/users")
+def register_user():
     data = request.get_json(silent=True)
-    if not data or not data.get("title") or not data.get("ingredients"):
-        return jsonify({"error": "title and ingredients are required"}), 400
+
+    # 1) Basic validation
+    username = (data or {}).get("username")
+    email = (data or {}).get("email")
+    password = (data or {}).get("password")
+
+    if not username or not email or not password:
+        return jsonify({"error": "username, email, and password are required"}), 400
+
     db = get_db()
+
+    # 2) Hash the password
+    password_hash = hash_password(password)
+
+    # 3) Insert into users table
     try:
         cur = db.execute(
-            "INSERT INTO recipes (title, ingredients, instructions, is_public)"
-            " VALUES (?, ?, ?, ?)",
-            (
-                data["title"],
-                data["ingredients"],
-                data.get("instructions", ""),
-                1 if data.get("is_public", True) else 0,
-            ),
+            "INSERT INTO users (username, email, password_hash) VALUES (?, ?, ?)",
+            (username, email, password_hash),
         )
         db.commit()
     except sqlite3.IntegrityError:
-        return jsonify({"error": "a recipe with that title already exists"}), 409
-    row = db.execute(
-        "SELECT * FROM recipes WHERE id = ?", (cur.lastrowid,)
-    ).fetchone()
-    return jsonify(recipe_to_dict(row)), 201
+        # duplicate username or email -> 409 Conflict
+        return jsonify({"error": "username or email already in use"}), 409
 
+    # 4) Return safe response (no password or password_hash)
+    return (
+        jsonify(
+            {
+                "id": cur.lastrowid,
+                "username": username,
+                "email": email,
+            }
+        ),
+        201,
+    )
 
 @app.patch("/recipes/<int:recipe_id>")
 def update_recipe(recipe_id):
